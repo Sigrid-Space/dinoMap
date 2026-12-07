@@ -1,0 +1,20 @@
+services:
+  dinamap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dinamap
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8090}:8000"
+      - "${OSPF_LISTEN_PORT:-8989}:8989/udp"
+      - "${OSPF_LISTEN_PORT:-8989}:8989/tcp"
+    environment:
+      APP_PORT: ${APP_PORT:-8090}
+      DINAMAP_DATA_DIR: /app/backend/data
+      OSPF_ROUTER_ID: ${OSPF_ROUTER_ID:-10.255.255.254}
+      OSPF_LISTEN_PORT: ${OSPF_LISTEN_PORT:-8989}
+      OSPF_AREA_ID: ${OSPF_AREA_ID:-0.0.0.0}
+      OSPF_ENABLE_SIMULATOR: ${OSPF_ENABLE_SIMULATOR:-true}
+    volumes:
+      - ./data:/app/backend/data
