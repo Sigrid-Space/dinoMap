@@ -161,8 +161,6 @@ def require_user(authorization: Optional[str] = Header(default=None)) -> Dict[st
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await speaker.start()
-    if initial_settings.get("OSPF_ENABLE_SIMULATOR", "false").lower() in ("1", "true", "yes"):
-        await simulator.start()
     yield
     await simulator.stop()
     await speaker.stop()
@@ -370,6 +368,16 @@ async def sim_reset(_user: Dict[str, Any] = Depends(require_user)) -> Dict[str, 
     await simulator.start()
     await asyncio.sleep(0.05)
     return build_full_snapshot()
+
+
+@app.post("/api/ospf/clear")
+async def ospf_clear(_user: Dict[str, Any] = Depends(require_user)) -> Dict[str, Any]:
+    await simulator.stop()
+    lsdb.clear()
+    speaker.neighbors.clear()
+    snapshot = build_full_snapshot()
+    await ws_manager.broadcast({"type": "topology_update", "data": snapshot})
+    return snapshot
 
 
 @app.websocket("/ws/topology")

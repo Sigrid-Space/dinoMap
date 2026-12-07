@@ -722,6 +722,9 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       : 'cursor-pointer'
                 }
               >
+                {/* Solid hit area for reliable drag & drop */}
+                <circle r={28} fill="transparent" />
+
                 {(isSelected || isPendingSrc) && (
                   <circle
                     r={32}

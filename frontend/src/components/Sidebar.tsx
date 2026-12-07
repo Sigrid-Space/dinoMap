@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Trash2, Upload, Activity, Layers, Sliders } from 'lucide-react';
+import { clearOspf } from '../services/api';
 import {
   BackgroundImage,
   BackgroundShape,
@@ -609,8 +610,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {tab === 'ospf' && (
           <div className="space-y-4">
-            <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-1">
-              <div className="font-semibold text-slate-200">DummyOSPF Speaker</div>
+            <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="font-semibold text-slate-200">DummyOSPF Speaker</div>
+                <button
+                  type="button"
+                  onClick={() => clearOspf()}
+                  className="px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-[10px]"
+                >
+                  Limpar LSDB
+                </button>
+              </div>
               <div className="text-[11px] text-slate-400">
                 Router ID: <span className="font-mono text-sky-400">{snapshot.ospf.speaker.router_id}</span>
               </div>

@@ -181,6 +181,15 @@ export async function resetSimulator(): Promise<TopologySnapshot> {
   return res.json();
 }
 
+export async function clearOspf(): Promise<TopologySnapshot> {
+  const res = await fetch(`${API_BASE}/api/ospf/clear`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 export function connectTopologyWS(
   onUpdate: (snap: TopologySnapshot) => void,
   onStatus?: (connected: boolean) => void
