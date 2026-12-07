@@ -126,6 +126,7 @@ export interface UIState {
   manual_nodes: ManualNode[];
   manual_links: ManualLink[];
   link_descriptions: Record<string, string>;
+  link_curves: Record<string, number>;
   background_images: BackgroundImage[];
   background_shapes: BackgroundShape[];
   custom_icons: CustomIcon[];

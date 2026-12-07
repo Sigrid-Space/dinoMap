@@ -30,7 +30,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [ospfPort, setOspfPort] = useState(initialSettings.OSPF_LISTEN_PORT || '8989');
   const [ospfArea, setOspfArea] = useState(initialSettings.OSPF_AREA_ID || '0.0.0.0');
   const [enableSim, setEnableSim] = useState(
-    (initialSettings.OSPF_ENABLE_SIMULATOR || 'true') === 'true'
+    (initialSettings.OSPF_ENABLE_SIMULATOR || 'false') === 'true'
   );
   const [appPort, setAppPort] = useState(initialSettings.APP_PORT || '8090');
 

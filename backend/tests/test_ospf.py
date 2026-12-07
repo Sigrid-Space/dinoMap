@@ -163,5 +163,14 @@ def test_api_health_and_topology(tmp_path, monkeypatch):
         topo_res = client.get("/api/topology", headers={"Authorization": f"Bearer {token}"})
         assert topo_res.status_code == 200
         data = topo_res.json()
-        assert len(data["ospf"]["nodes"]) >= 6
-        assert len(data["ospf"]["links"]) >= 6
+        assert data["ospf"]["nodes"] == []
+        assert data["ospf"]["links"] == []
+        assert data["ospf"]["neighbors"] == []
+
+        layout_res = client.put(
+            "/api/layout",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"link_curves": {"manual-1": 45}},
+        )
+        assert layout_res.status_code == 200
+        assert layout_res.json()["ui"]["link_curves"]["manual-1"] == 45

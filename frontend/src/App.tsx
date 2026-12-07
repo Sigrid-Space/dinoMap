@@ -183,12 +183,34 @@ export function App() {
     if (commit) patchLayout({ background_shapes: updated });
   };
 
+  const handleResizeShape = (id: string, width: number, height: number, commit: boolean) => {
+    const updated = snapshot.ui.background_shapes.map((s) =>
+      s.id === id ? { ...s, width, height } : s
+    );
+    setSnapshot({ ...snapshot, ui: { ...snapshot.ui, background_shapes: updated } });
+    if (commit) patchLayout({ background_shapes: updated });
+  };
+
   const handleMoveImage = (id: string, x: number, y: number, commit: boolean) => {
     const updated = snapshot.ui.background_images.map((im) =>
       im.id === id ? { ...im, x, y } : im
     );
     setSnapshot({ ...snapshot, ui: { ...snapshot.ui, background_images: updated } });
     if (commit) patchLayout({ background_images: updated });
+  };
+
+  const handleResizeImage = (id: string, width: number, height: number, commit: boolean) => {
+    const updated = snapshot.ui.background_images.map((im) =>
+      im.id === id ? { ...im, width, height } : im
+    );
+    setSnapshot({ ...snapshot, ui: { ...snapshot.ui, background_images: updated } });
+    if (commit) patchLayout({ background_images: updated });
+  };
+
+  const handleUpdateLinkCurve = (linkId: string, curveOffset: number, commit: boolean) => {
+    const next = { ...(snapshot.ui.link_curves || {}), [linkId]: curveOffset };
+    setSnapshot({ ...snapshot, ui: { ...snapshot.ui, link_curves: next } });
+    if (commit) patchLayout({ link_curves: next });
   };
 
   const handleCanvasCreate = async (x: number, y: number) => {
@@ -322,6 +344,7 @@ export function App() {
         <TopologyCanvas
           nodes={allNodes}
           links={allLinks}
+          linkCurves={snapshot.ui.link_curves || {}}
           backgroundImages={snapshot.ui.background_images}
           backgroundShapes={snapshot.ui.background_shapes}
           customIcons={snapshot.ui.custom_icons}
@@ -350,7 +373,10 @@ export function App() {
           }}
           onMoveNode={handleMoveNode}
           onMoveShape={handleMoveShape}
+          onResizeShape={handleResizeShape}
           onMoveImage={handleMoveImage}
+          onResizeImage={handleResizeImage}
+          onUpdateLinkCurve={handleUpdateLinkCurve}
           onCanvasCreate={handleCanvasCreate}
           onConnectNodeClick={handleConnectNodeClick}
         />
@@ -381,6 +407,9 @@ export function App() {
             const next = { ...snapshot.ui.link_descriptions, [linkId]: description };
             patchLayout({ link_descriptions: next });
           }}
+          onUpdateLinkCurve={(linkId, curveOffset) =>
+            handleUpdateLinkCurve(linkId, curveOffset, true)
+          }
           onUpdateManualLink={(linkId, patch) => {
             const next = snapshot.ui.manual_links.map((l) =>
               l.id === linkId ? { ...l, ...patch } : l

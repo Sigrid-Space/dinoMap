@@ -4,7 +4,6 @@ import {
   BackgroundShape,
   CustomIcon,
   EditorTool,
-  ManualNode,
   MapLink,
   MapNode,
 } from '../types/topology';
@@ -13,6 +12,7 @@ import { NodeIcon } from './DefaultIcons';
 interface TopologyCanvasProps {
   nodes: MapNode[];
   links: MapLink[];
+  linkCurves: Record<string, number>;
   backgroundImages: BackgroundImage[];
   backgroundShapes: BackgroundShape[];
   customIcons: CustomIcon[];
@@ -29,14 +29,31 @@ interface TopologyCanvasProps {
   onSelectImage: (id: string | null) => void;
   onMoveNode: (id: string, x: number, y: number, commit: boolean) => void;
   onMoveShape: (id: string, x: number, y: number, commit: boolean) => void;
+  onResizeShape: (id: string, width: number, height: number, commit: boolean) => void;
   onMoveImage: (id: string, x: number, y: number, commit: boolean) => void;
+  onResizeImage: (id: string, width: number, height: number, commit: boolean) => void;
+  onUpdateLinkCurve: (linkId: string, curveOffset: number, commit: boolean) => void;
   onCanvasCreate: (x: number, y: number) => void;
   onConnectNodeClick: (nodeId: string) => void;
+}
+
+function quadPoint(
+  p0: { x: number; y: number },
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  t: number
+) {
+  const mt = 1 - t;
+  return {
+    x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x,
+    y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y,
+  };
 }
 
 export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   nodes,
   links,
+  linkCurves,
   backgroundImages,
   backgroundShapes,
   customIcons,
@@ -53,7 +70,10 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   onSelectImage,
   onMoveNode,
   onMoveShape,
+  onResizeShape,
   onMoveImage,
+  onResizeImage,
+  onUpdateLinkCurve,
   onCanvasCreate,
   onConnectNodeClick,
 }) => {
@@ -65,7 +85,10 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     | { type: 'pan'; startX: number; startY: number; origPanX: number; origPanY: number }
     | { type: 'node'; id: string; offsetX: number; offsetY: number }
     | { type: 'shape'; id: string; offsetX: number; offsetY: number }
+    | { type: 'resize-shape'; id: string; startX: number; startY: number; origW: number; origH: number }
     | { type: 'image'; id: string; offsetX: number; offsetY: number }
+    | { type: 'resize-image'; id: string; startX: number; startY: number; origW: number; origH: number }
+    | { type: 'link-curve'; id: string; mx: number; my: number; nx: number; ny: number }
     | null
   >(null);
 
@@ -111,6 +134,38 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
     });
   };
 
+  const computeDragValues = (
+    e: React.MouseEvent<SVGSVGElement>
+  ):
+    | { kind: 'pos'; x: number; y: number }
+    | { kind: 'size'; w: number; h: number }
+    | { kind: 'curve'; offset: number }
+    | null => {
+    if (!dragState) return null;
+    const world = clientToWorld(e.clientX, e.clientY);
+    if (dragState.type === 'node' || dragState.type === 'shape' || dragState.type === 'image') {
+      return {
+        kind: 'pos',
+        x: Math.round(world.x - dragState.offsetX),
+        y: Math.round(world.y - dragState.offsetY),
+      };
+    }
+    if (dragState.type === 'resize-shape' || dragState.type === 'resize-image') {
+      return {
+        kind: 'size',
+        w: Math.max(24, Math.round(dragState.origW + (world.x - dragState.startX))),
+        h: Math.max(24, Math.round(dragState.origH + (world.y - dragState.startY))),
+      };
+    }
+    if (dragState.type === 'link-curve') {
+      const vx = world.x - dragState.mx;
+      const vy = world.y - dragState.my;
+      const offset = Math.round((vx * dragState.nx + vy * dragState.ny) * 2);
+      return { kind: 'curve', offset: Math.max(-240, Math.min(240, offset)) };
+    }
+    return null;
+  };
+
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!dragState) return;
     if (dragState.type === 'pan') {
@@ -120,27 +175,42 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
       });
       return;
     }
-    const world = clientToWorld(e.clientX, e.clientY);
-    const nx = Math.round(world.x - dragState.offsetX);
-    const ny = Math.round(world.y - dragState.offsetY);
-    if (dragState.type === 'node') {
-      onMoveNode(dragState.id, nx, ny, false);
-    } else if (dragState.type === 'shape') {
-      onMoveShape(dragState.id, nx, ny, false);
-    } else if (dragState.type === 'image') {
-      onMoveImage(dragState.id, nx, ny, false);
+    const vals = computeDragValues(e);
+    if (!vals) return;
+    if (dragState.type === 'node' && vals.kind === 'pos') {
+      onMoveNode(dragState.id, vals.x, vals.y, false);
+    } else if (dragState.type === 'shape' && vals.kind === 'pos') {
+      onMoveShape(dragState.id, vals.x, vals.y, false);
+    } else if (dragState.type === 'image' && vals.kind === 'pos') {
+      onMoveImage(dragState.id, vals.x, vals.y, false);
+    } else if (dragState.type === 'resize-shape' && vals.kind === 'size') {
+      onResizeShape(dragState.id, vals.w, vals.h, false);
+    } else if (dragState.type === 'resize-image' && vals.kind === 'size') {
+      onResizeImage(dragState.id, vals.w, vals.h, false);
+    } else if (dragState.type === 'link-curve' && vals.kind === 'curve') {
+      onUpdateLinkCurve(dragState.id, vals.offset, false);
     }
   };
 
   const handleMouseUp = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!dragState) return;
     if (dragState.type !== 'pan') {
-      const world = clientToWorld(e.clientX, e.clientY);
-      const nx = Math.round(world.x - dragState.offsetX);
-      const ny = Math.round(world.y - dragState.offsetY);
-      if (dragState.type === 'node') onMoveNode(dragState.id, nx, ny, true);
-      if (dragState.type === 'shape') onMoveShape(dragState.id, nx, ny, true);
-      if (dragState.type === 'image') onMoveImage(dragState.id, nx, ny, true);
+      const vals = computeDragValues(e);
+      if (vals) {
+        if (dragState.type === 'node' && vals.kind === 'pos') {
+          onMoveNode(dragState.id, vals.x, vals.y, true);
+        } else if (dragState.type === 'shape' && vals.kind === 'pos') {
+          onMoveShape(dragState.id, vals.x, vals.y, true);
+        } else if (dragState.type === 'image' && vals.kind === 'pos') {
+          onMoveImage(dragState.id, vals.x, vals.y, true);
+        } else if (dragState.type === 'resize-shape' && vals.kind === 'size') {
+          onResizeShape(dragState.id, vals.w, vals.h, true);
+        } else if (dragState.type === 'resize-image' && vals.kind === 'size') {
+          onResizeImage(dragState.id, vals.w, vals.h, true);
+        } else if (dragState.type === 'link-curve' && vals.kind === 'curve') {
+          onUpdateLinkCurve(dragState.id, vals.offset, true);
+        }
+      }
     }
     setDragState(null);
   };
@@ -198,6 +268,21 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
         </span>
       </div>
 
+      {/* Empty state hint when no nodes exist yet */}
+      {nodes.length === 0 && backgroundShapes.length === 0 && backgroundImages.length === 0 && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+          <div className="bg-slate-950/75 border border-slate-800 rounded-2xl px-6 py-4 text-center max-w-md space-y-1">
+            <p className="text-sm font-semibold text-slate-200">
+              Aguardando conexões OSPF ou nodes manuais
+            </p>
+            <p className="text-xs text-slate-400">
+              Conecte roteadores ao DummyOSPF na porta configurada ou use a barra superior para
+              adicionar Clientes, Uplinks e Formas.
+            </p>
+          </div>
+        </div>
+      )}
+
       <svg
         ref={svgRef}
         className="w-full h-full cursor-grab active:cursor-grabbing"
@@ -244,20 +329,45 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   preserveAspectRatio="none"
                 />
                 {isSel && (
-                  <rect
-                    width={img.width}
-                    height={img.height}
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth={2}
-                    strokeDasharray="6 4"
-                  />
+                  <>
+                    <rect
+                      width={img.width}
+                      height={img.height}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth={2}
+                      strokeDasharray="6 4"
+                    />
+                    <rect
+                      x={img.width - 6}
+                      y={img.height - 6}
+                      width={12}
+                      height={12}
+                      rx={2}
+                      fill="#38bdf8"
+                      stroke="#0f172a"
+                      strokeWidth={1.5}
+                      className="cursor-nwse-resize"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        const world = clientToWorld(e.clientX, e.clientY);
+                        setDragState({
+                          type: 'resize-image',
+                          id: img.id,
+                          startX: world.x,
+                          startY: world.y,
+                          origW: img.width,
+                          origH: img.height,
+                        });
+                      }}
+                    />
+                  </>
                 )}
               </g>
             );
           })}
 
-          {/* 2. Background Simple Shapes (Square, Triangle, Circle, Text) */}
+          {/* 2. Background Simple Shapes (Square, Triangle, Circle, Text) with Resize Handles */}
           {backgroundShapes.map((shape) => {
             const isSel = shape.id === selectedShapeId;
             const handleDown = (e: React.MouseEvent) => {
@@ -291,10 +401,11 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   />
                 )}
                 {shape.type === 'circle' && (
-                  <circle
+                  <ellipse
                     cx={shape.width / 2}
                     cy={shape.height / 2}
-                    r={Math.min(shape.width, shape.height) / 2}
+                    rx={shape.width / 2}
+                    ry={shape.height / 2}
                     fill={shape.fill}
                     stroke={isSel ? '#38bdf8' : shape.stroke}
                     strokeWidth={isSel ? 3 : 2}
@@ -320,6 +431,42 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     {shape.text || 'Texto'}
                   </text>
                 )}
+                {isSel && shape.type !== 'text' && (
+                  <>
+                    <rect
+                      width={shape.width}
+                      height={shape.height}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth={1.5}
+                      strokeDasharray="4 3"
+                      pointerEvents="none"
+                    />
+                    <rect
+                      x={shape.width - 6}
+                      y={shape.height - 6}
+                      width={12}
+                      height={12}
+                      rx={2}
+                      fill="#38bdf8"
+                      stroke="#0f172a"
+                      strokeWidth={1.5}
+                      className="cursor-nwse-resize"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        const world = clientToWorld(e.clientX, e.clientY);
+                        setDragState({
+                          type: 'resize-shape',
+                          id: shape.id,
+                          startX: world.x,
+                          startY: world.y,
+                          origW: shape.width,
+                          origH: shape.height,
+                        });
+                      }}
+                    />
+                  </>
+                )}
                 {isSel && shape.type === 'text' && (
                   <rect
                     x={-4}
@@ -336,7 +483,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
             );
           })}
 
-          {/* 3. Links Layer */}
+          {/* 3. Links Layer (with Quadratic Bézier Curve support) */}
           {links.map((lnk) => {
             const src = nodeMap.get(lnk.source);
             const dst = nodeMap.get(lnk.target);
@@ -348,14 +495,19 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
             const dx = dst.x - src.x;
             const dy = dst.y - src.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
             const mx = (src.x + dst.x) / 2;
             const my = (src.y + dst.y) / 2;
 
-            // Positions for bidirectional cost legends on each side of the link
-            const sideAX = src.x + dx * 0.25;
-            const sideAY = src.y + dy * 0.25;
-            const sideBX = src.x + dx * 0.75;
-            const sideBY = src.y + dy * 0.75;
+            const curveOffset = linkCurves[lnk.id] ?? 0;
+            const ctrl = { x: mx + nx * curveOffset, y: my + ny * curveOffset };
+            const pathD = `M ${src.x} ${src.y} Q ${ctrl.x} ${ctrl.y} ${dst.x} ${dst.y}`;
+
+            const sideA = quadPoint(src, ctrl, dst, 0.25);
+            const midPt = quadPoint(src, ctrl, dst, 0.5);
+            const sideB = quadPoint(src, ctrl, dst, 0.75);
 
             const flowDir = lnk.traffic_direction || (isInUse ? 'a_to_b' : 'none');
 
@@ -369,22 +521,13 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                 className="cursor-pointer"
               >
                 {/* Invisible wide hit target */}
-                <line
-                  x1={src.x}
-                  y1={src.y}
-                  x2={dst.x}
-                  y2={dst.y}
-                  stroke="transparent"
-                  strokeWidth={20}
-                />
+                <path d={pathD} fill="none" stroke="transparent" strokeWidth={20} />
 
                 {/* Green background highlight when link is in use */}
                 {isInUse && (
-                  <line
-                    x1={src.x}
-                    y1={src.y}
-                    x2={dst.x}
-                    y2={dst.y}
+                  <path
+                    d={pathD}
+                    fill="none"
                     stroke="rgba(34, 197, 94, 0.35)"
                     strokeWidth={16}
                     strokeLinecap="round"
@@ -393,11 +536,9 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
                 {/* Selection halo */}
                 {isSelected && (
-                  <line
-                    x1={src.x}
-                    y1={src.y}
-                    x2={dst.x}
-                    y2={dst.y}
+                  <path
+                    d={pathD}
+                    fill="none"
                     stroke="#38bdf8"
                     strokeWidth={10}
                     strokeOpacity={0.5}
@@ -405,37 +546,31 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   />
                 )}
 
-                {/* Disconnected link outer casing so black stands out */}
+                {/* Disconnected link outer casing */}
                 {isDown && (
-                  <line
-                    x1={src.x}
-                    y1={src.y}
-                    x2={dst.x}
-                    y2={dst.y}
+                  <path
+                    d={pathD}
+                    fill="none"
                     stroke="#475569"
                     strokeWidth={7}
                     strokeLinecap="round"
                   />
                 )}
 
-                {/* Main link line: black when down, green when in_use, slate when up standby */}
-                <line
-                  x1={src.x}
-                  y1={src.y}
-                  x2={dst.x}
-                  y2={dst.y}
+                {/* Main link path */}
+                <path
+                  d={pathD}
+                  fill="none"
                   stroke={isDown ? '#000000' : isInUse ? '#22c55e' : '#64748b'}
                   strokeWidth={isDown ? 4.5 : isInUse ? 3.5 : 2.5}
                   strokeLinecap="round"
                 />
 
-                {/* Animated packets along path when in use */}
+                {/* Animated packets along curved path when in use */}
                 {isInUse && (flowDir === 'a_to_b' || flowDir === 'both') && (
-                  <line
-                    x1={src.x}
-                    y1={src.y}
-                    x2={dst.x}
-                    y2={dst.y}
+                  <path
+                    d={pathD}
+                    fill="none"
                     stroke="#bbf7d0"
                     strokeWidth={3.5}
                     strokeLinecap="round"
@@ -443,11 +578,9 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   />
                 )}
                 {isInUse && (flowDir === 'b_to_a' || flowDir === 'both') && (
-                  <line
-                    x1={src.x}
-                    y1={src.y}
-                    x2={dst.x}
-                    y2={dst.y}
+                  <path
+                    d={pathD}
+                    fill="none"
                     stroke="#fde047"
                     strokeWidth={3}
                     strokeLinecap="round"
@@ -457,7 +590,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
                 {/* Cost legend on side A (A -> B) */}
                 {lnk.cost_a_to_b !== null && lnk.cost_a_to_b !== undefined && (
-                  <g transform={`translate(${sideAX}, ${sideAY})`}>
+                  <g transform={`translate(${sideA.x}, ${sideA.y})`}>
                     <rect
                       x={-18}
                       y={-10}
@@ -482,7 +615,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
                 {/* Cost legend on side B (B -> A) */}
                 {lnk.cost_b_to_a !== null && lnk.cost_b_to_a !== undefined && (
-                  <g transform={`translate(${sideBX}, ${sideBY})`}>
+                  <g transform={`translate(${sideB.x}, ${sideB.y})`}>
                     <rect
                       x={-18}
                       y={-10}
@@ -507,7 +640,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
                 {/* Link description or DOWN badge at midpoint */}
                 {(lnk.description || isDown) && (
-                  <g transform={`translate(${mx}, ${my})`}>
+                  <g transform={`translate(${midPt.x}, ${midPt.y})`}>
                     <rect
                       x={-Math.max(26, ((lnk.description || 'DOWN').length * 6.5) / 2 + 8)}
                       y={-11}
@@ -527,6 +660,27 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                     >
                       {isDown ? `DOWN${lnk.description ? ` · ${lnk.description}` : ''}` : lnk.description}
                     </text>
+                  </g>
+                )}
+
+                {/* Draggable curve handle when link is selected */}
+                {isSelected && (
+                  <g
+                    transform={`translate(${midPt.x}, ${midPt.y})`}
+                    className="cursor-grab active:cursor-grabbing"
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                      setDragState({
+                        type: 'link-curve',
+                        id: lnk.id,
+                        mx,
+                        my,
+                        nx,
+                        ny,
+                      });
+                    }}
+                  >
+                    <circle r={7} fill="#38bdf8" stroke="#0f172a" strokeWidth={2} />
                   </g>
                 )}
               </g>
@@ -568,7 +722,6 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                       : 'cursor-pointer'
                 }
               >
-                {/* Selection / Pending connect ring */}
                 {(isSelected || isPendingSrc) && (
                   <circle
                     r={32}
@@ -581,7 +734,6 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
 
                 <NodeIcon role={node.role} kind={node.kind} customIcon={customIcon} size={46} />
 
-                {/* SPF Root crown/star badge */}
                 {node.is_spf_root && (
                   <g transform="translate(-20, -22)">
                     <rect x={-14} y={-8} width={28} height={16} rx={4} fill="#0284c7" />
@@ -597,7 +749,6 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   </g>
                 )}
 
-                {/* Node SPF Cost badge */}
                 {node.spf_cost !== undefined && node.spf_cost !== null && (
                   <g transform="translate(22, -22)">
                     <rect
@@ -622,7 +773,6 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   </g>
                 )}
 
-                {/* Node label */}
                 <g transform="translate(0, 35)">
                   <rect
                     x={-Math.max(36, (node.label.length * 6.8) / 2 + 8)}
@@ -645,7 +795,6 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                   </text>
                 </g>
 
-                {/* Router ID / Kind sub-label */}
                 <text
                   y={54}
                   textAnchor="middle"

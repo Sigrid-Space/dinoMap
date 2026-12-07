@@ -20,6 +20,7 @@ interface SidebarProps {
   onUpdateNodeOverride: (id: string, patch: { label?: string; role?: NodeRole; custom_icon_id?: string }) => void;
   onDeleteManualNode: (id: string) => void;
   onUpdateLinkDescription: (linkId: string, description: string) => void;
+  onUpdateLinkCurve: (linkId: string, curveOffset: number) => void;
   onUpdateManualLink: (linkId: string, patch: Partial<ManualLink>) => void;
   onDeleteManualLink: (linkId: string) => void;
   onToggleOspfLink: (source: string, target: string, down: boolean) => void;
@@ -43,6 +44,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onUpdateNodeOverride,
   onDeleteManualNode,
   onUpdateLinkDescription,
+  onUpdateLinkCurve,
   onUpdateManualLink,
   onDeleteManualLink,
   onToggleOspfLink,
@@ -255,6 +257,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     value={selectedLink.description || ''}
                     onChange={(e) => onUpdateLinkDescription(selectedLink.id, e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-slate-400 mb-1">
+                    <span>Curvatura do Link ({snapshot.ui.link_curves?.[selectedLink.id] ?? 0}px)</span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateLinkCurve(selectedLink.id, 0)}
+                      className="text-[10px] text-sky-400 hover:underline"
+                    >
+                      Reta (0)
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min={-240}
+                    max={240}
+                    step={5}
+                    value={snapshot.ui.link_curves?.[selectedLink.id] ?? 0}
+                    onChange={(e) => onUpdateLinkCurve(selectedLink.id, Number(e.target.value))}
+                    className="w-full"
                   />
                 </div>
 

@@ -136,7 +136,7 @@ class LocalDB:
             "OSPF_ROUTER_ID": os.getenv("OSPF_ROUTER_ID", "10.255.255.254"),
             "OSPF_LISTEN_PORT": os.getenv("OSPF_LISTEN_PORT", "8989"),
             "OSPF_AREA_ID": os.getenv("OSPF_AREA_ID", "0.0.0.0"),
-            "OSPF_ENABLE_SIMULATOR": os.getenv("OSPF_ENABLE_SIMULATOR", "true"),
+            "OSPF_ENABLE_SIMULATOR": os.getenv("OSPF_ENABLE_SIMULATOR", "false"),
             "APP_PORT": os.getenv("APP_PORT", "8090"),
         }
         with self._connect() as conn:

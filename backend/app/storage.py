@@ -8,12 +8,13 @@ from typing import Any, Dict
 
 
 DEFAULT_STATE: Dict[str, Any] = {
-    "backbone_locked": True,
+    "backbone_locked": False,
     "node_positions": {},  # node_id -> {"x": float, "y": float}
     "node_overrides": {},  # node_id -> {"label"?: str, "role"?: str, "custom_icon_id"?: str}
     "manual_nodes": [],    # [{"id", "label", "kind": "client"|"uplink", "role": "router"|"switch"|"endpoint", "x", "y", "custom_icon_id"?}]
     "manual_links": [],    # [{"id", "source", "target", "cost_a_to_b", "cost_b_to_a", "description", "in_use", "status"}]
     "link_descriptions": {},  # link_id -> str
+    "link_curves": {},        # link_id -> float (perpendicular curve offset)
     "background_images": [],  # [{"id", "name", "data_url", "x", "y", "width", "height", "opacity"}]
     "background_shapes": [],  # [{"id", "type": "rect"|"triangle"|"circle"|"text", "x", "y", "width", "height", "fill", "stroke", "text", "font_size", "bold", "opacity"}]
     "custom_icons": [],       # [{"id", "name", "role": "router"|"switch"|"endpoint", "data_url"}]

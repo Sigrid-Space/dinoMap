@@ -161,7 +161,7 @@ def require_user(authorization: Optional[str] = Header(default=None)) -> Dict[st
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await speaker.start()
-    if initial_settings.get("OSPF_ENABLE_SIMULATOR", "true").lower() in ("1", "true", "yes"):
+    if initial_settings.get("OSPF_ENABLE_SIMULATOR", "false").lower() in ("1", "true", "yes"):
         await simulator.start()
     yield
     await simulator.stop()
@@ -184,8 +184,8 @@ class SetupReq(BaseModel):
     ospf_router_id: str = "10.255.255.254"
     ospf_listen_port: int = 8989
     ospf_area_id: str = "0.0.0.0"
-    ospf_enable_simulator: bool = True
-    app_port: int = 8000
+    ospf_enable_simulator: bool = False
+    app_port: int = 8090
 
 
 class LoginReq(BaseModel):
@@ -200,6 +200,7 @@ class LayoutPatch(BaseModel):
     manual_nodes: Optional[List[Dict[str, Any]]] = None
     manual_links: Optional[List[Dict[str, Any]]] = None
     link_descriptions: Optional[Dict[str, str]] = None
+    link_curves: Optional[Dict[str, float]] = None
     background_images: Optional[List[Dict[str, Any]]] = None
     background_shapes: Optional[List[Dict[str, Any]]] = None
     custom_icons: Optional[List[Dict[str, Any]]] = None

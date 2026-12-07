@@ -1,11 +1,13 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  ChevronDown,
   Circle,
   ImagePlus,
   Link2,
   Lock,
   LogOut,
   MousePointer2,
+  Plus,
   RotateCcw,
   Square,
   Triangle,
@@ -45,12 +47,16 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onResetSimulator,
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [shapesOpen, setShapesOpen] = useState(false);
 
   const toolBtn = (tool: EditorTool, label: string, icon: React.ReactNode) => {
     const active = activeTool === tool;
     return (
       <button
-        onClick={() => setActiveTool(tool)}
+        onClick={() => {
+          setShapesOpen(false);
+          setActiveTool(tool);
+        }}
         title={label}
         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
           active
@@ -59,10 +65,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         }`}
       >
         {icon}
-        <span className="hidden xl:inline">{label}</span>
+        <span className="hidden lg:inline">{label}</span>
       </button>
     );
   };
+
+  const isShapeActive = activeTool.startsWith('shape-');
 
   return (
     <header className="h-14 bg-slate-950 border-b border-slate-800 px-4 flex items-center justify-between gap-3 shrink-0">
@@ -90,11 +98,71 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
         <div className="h-6 w-px bg-slate-800 mx-1" />
 
-        <div className="flex items-center gap-1">
-          {toolBtn('shape-rect', 'Quadrado', <Square className="w-3.5 h-3.5" />)}
-          {toolBtn('shape-triangle', 'Triângulo', <Triangle className="w-3.5 h-3.5" />)}
-          {toolBtn('shape-circle', 'Círculo', <Circle className="w-3.5 h-3.5" />)}
-          {toolBtn('shape-text', 'Texto', <Type className="w-3.5 h-3.5" />)}
+        {/* Dynamic Shapes & Background Menu */}
+        <div className="relative">
+          <button
+            onClick={() => setShapesOpen((o) => !o)}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              isShapeActive
+                ? 'bg-sky-600 text-white'
+                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white'
+            }`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Adicionar Forma</span>
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
+
+          {shapesOpen && (
+            <div className="absolute left-0 mt-1.5 w-48 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1.5 z-50 text-xs">
+              <button
+                onClick={() => {
+                  setActiveTool('shape-rect');
+                  setShapesOpen(false);
+                }}
+                className="w-full px-3 py-2 flex items-center gap-2 text-slate-200 hover:bg-slate-800 text-left"
+              >
+                <Square className="w-3.5 h-3.5 text-sky-400" /> Quadrado / Retângulo
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTool('shape-triangle');
+                  setShapesOpen(false);
+                }}
+                className="w-full px-3 py-2 flex items-center gap-2 text-slate-200 hover:bg-slate-800 text-left"
+              >
+                <Triangle className="w-3.5 h-3.5 text-amber-400" /> Triângulo
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTool('shape-circle');
+                  setShapesOpen(false);
+                }}
+                className="w-full px-3 py-2 flex items-center gap-2 text-slate-200 hover:bg-slate-800 text-left"
+              >
+                <Circle className="w-3.5 h-3.5 text-emerald-400" /> Círculo / Elipse
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTool('shape-text');
+                  setShapesOpen(false);
+                }}
+                className="w-full px-3 py-2 flex items-center gap-2 text-slate-200 hover:bg-slate-800 text-left"
+              >
+                <Type className="w-3.5 h-3.5 text-purple-400" /> Texto Simples
+              </button>
+              <div className="my-1 border-t border-slate-800" />
+              <button
+                onClick={() => {
+                  setShapesOpen(false);
+                  fileRef.current?.click();
+                }}
+                className="w-full px-3 py-2 flex items-center gap-2 text-slate-200 hover:bg-slate-800 text-left"
+              >
+                <ImagePlus className="w-3.5 h-3.5 text-rose-400" /> Subir Imagem de Fundo
+              </button>
+            </div>
+          )}
 
           <input
             ref={fileRef}
@@ -107,14 +175,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               e.target.value = '';
             }}
           />
-          <button
-            onClick={() => fileRef.current?.click()}
-            title="Subir imagem de fundo"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
-          >
-            <ImagePlus className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">Imagem</span>
-          </button>
         </div>
       </div>
 
@@ -124,7 +184,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           title={
             backboneLocked
               ? 'Backbone fixo (clique para destravar posição)'
-              : 'Backbone destravado (clique para fixar)'
+              : 'Backbone livre para arrastar (clique para fixar)'
           }
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
             backboneLocked
@@ -138,11 +198,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
         <button
           onClick={onResetSimulator}
-          title="Reiniciar LSDB / Simulador OSPF"
+          title="Popular com topologia de teste OSPF"
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Reset OSPF</span>
+          <span className="hidden md:inline">Demo OSPF</span>
         </button>
 
         <div
